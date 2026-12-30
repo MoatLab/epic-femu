@@ -298,6 +298,11 @@ DEVICES = [
                 ],
             },
             {
+                "title": "Epic device runtime",
+                "kind": "static",
+                "props": ["epic", "epic_resources"],
+            },
+            {
                 "title": "KV timing",
                 "kind": "static",
                 "props": [

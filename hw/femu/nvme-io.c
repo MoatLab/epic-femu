@@ -4039,6 +4039,9 @@ static uint16_t nvme_io_cmd(FemuCtrl *n, NvmeCmd *cmd, NvmeRequest *req)
     if (NS_SLM(ns) || NS_CP(ns)) {
         return ns->ext_ops.io_cmd(n, ns, cmd, req);
     }
+    if (unlikely(n->epic_state) && femu_epic_io(cmd, req)) {
+        return NVME_SUCCESS;
+    }
     /*
      * CC.CSS 000b selects the NVM command set for every I/O queue, so the
      * key-value set runs only when 110b enables all sets (Base 2.3,

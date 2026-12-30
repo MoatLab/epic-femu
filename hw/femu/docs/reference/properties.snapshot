@@ -376,6 +376,16 @@
     "kind": "static",
     "type": "bool"
    },
+   "epic": {
+    "default": null,
+    "kind": "static",
+    "type": "str"
+   },
+   "epic_resources": {
+    "default": null,
+    "kind": "static",
+    "type": "str"
+   },
    "erase_fail_ppm": {
     "default": 0,
     "kind": "static",

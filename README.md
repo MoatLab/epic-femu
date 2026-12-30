@@ -1,4 +1,35 @@
-# FEMU - Fast, Accurate, and Extensible NVMe SSD Emulator
+# FEMU for Epic
+
+This fork runs Epic programs inside QEMU. The [Epic controller](hw/femu/epic/epic.c)
+routes vendor commands to the device runtime and shares NAND timing with FEMU.
+Use a trusted guest. The controller executes code supplied by the guest.
+
+For Epic, build this checkout in `build-femu/`. The guest launcher uses
+Slirp for SSH and VirtFS to share the host build with the guest. On Ubuntu,
+start in `epic-femu/`.
+
+```sh
+sudo bash femu-scripts/pkgdep.sh
+sudo apt install build-essential python3-venv flex bison libcap-ng-dev libattr1-dev
+mkdir -p build-femu
+cd build-femu
+../configure --target-list=x86_64-softmmu --enable-kvm --enable-slirp \
+    --enable-virtfs --disable-werror --disable-libnfs --disable-libiscsi --disable-curl
+make -j8
+```
+
+Build Epic following `epic-stack/docs/toolchain.md`. From `epic-femu/`, install
+the [launcher](hw/femu/scripts/epic_femu.py) in Epic's virtual environment
+with `python3 -m pip install -e femu-scripts`. Follow `epic-stack/docs/femu.md`
+to [create the guest image](hw/femu/scripts/epic-image.sh) and start a shell
+with `python3 -m epic_femu`. The launcher accepts a resource table and an
+optional accelerator trace.
+
+The launcher sets two [device properties](hw/femu/docs/reference/properties.md).
+`epic` selects `libepic_device.so` and `epic_resources` supplies the machine
+resource table. The rest of this README describes upstream FEMU.
+
+## FEMU - Fast, Accurate, and Extensible NVMe SSD Emulator
 
 **Website: [femu-ose.github.io](https://femu-ose.github.io/)** · **Join the FEMU community on [Discord](https://discord.gg/AgPTUJCw7)** for FEMU-related discussions, questions, and ideas. Everyone is welcome!
 

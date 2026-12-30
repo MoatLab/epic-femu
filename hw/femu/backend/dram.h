@@ -17,6 +17,7 @@ typedef struct SsdDramBackend {
     uint8_t *dirty;         /* one byte per 64 KiB of backend data */
     struct stat checkpoint; /* last successful synchronous save */
     int64_t size; /* in bytes */
+    int     shared_fd;
     bool    mapped;
     bool    pinned;           /* mlock() took the whole backend */
     QemuMutex *range_locks; /* NULL: accesses take no lock */
@@ -24,7 +25,7 @@ typedef struct SsdDramBackend {
 } SsdDramBackend;
 
 bool backend_bind_node(void *p, size_t len, int node);
-int init_dram_backend(SsdDramBackend **mbe, int64_t nbytes, int node,
+int init_dram_backend(SsdDramBackend **mbe, int64_t nbytes, bool shared, int node,
                       Error **errp);
 void free_dram_backend(SsdDramBackend *);
 

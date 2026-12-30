@@ -1,6 +1,7 @@
 #include <sys/syscall.h>
 #include "../dma.h"
 #include "qapi/error.h"
+#include "qemu/memfd.h"
 
 /* Dedicated mappings only. Never change the policy of adjacent allocations. */
 bool backend_bind_node(void *p, size_t len, int node)
@@ -67,13 +68,29 @@ static void mbe_numa_bind(void *addr, int64_t len)
  * Returns -1, with *mbe NULL, when the host cannot give the backend its
  * memory, so realize can refuse the device instead of aborting QEMU.
  */
-int init_dram_backend(SsdDramBackend **mbe, int64_t nbytes, int node,
+int init_dram_backend(SsdDramBackend **mbe, int64_t nbytes, bool shared, int node,
                       Error **errp)
 {
     SsdDramBackend *b = g_malloc0(sizeof(SsdDramBackend));
 
     b->size = nbytes;
-    if (node >= 0) {
+    b->shared_fd = -1;
+    if (shared) {
+        b->logical_space = qemu_memfd_alloc("epic-flash", nbytes, 0,
+                                           &b->shared_fd, errp);
+        if (!b->logical_space) {
+            g_free(b);
+            *mbe = NULL;
+            return -1;
+        }
+        if (node >= 0 && !backend_bind_node(b->logical_space, nbytes, node)) {
+            error_setg_errno(errp, errno, "cannot bind backend on node %d", node);
+            qemu_memfd_free(b->logical_space, nbytes, b->shared_fd);
+            g_free(b);
+            *mbe = NULL;
+            return -1;
+        }
+    } else if (node >= 0) {
         b->logical_space = mmap(NULL, nbytes, PROT_READ | PROT_WRITE,
                                 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (b->logical_space == MAP_FAILED ||
@@ -101,7 +118,7 @@ int init_dram_backend(SsdDramBackend **mbe, int64_t nbytes, int node,
     *mbe = b;
 
     /* bind to the requested NUMA node before mlock faults the pages in */
-    if (!b->mapped) {
+    if (node < 0) {
         mbe_numa_bind(b->logical_space, nbytes);
     }
 
@@ -155,7 +172,9 @@ void free_dram_backend(SsdDramBackend *b)
     }
     if (b->logical_space) {
         munlock(b->logical_space, b->size);
-        if (b->mapped) {
+        if (b->shared_fd >= 0) {
+            qemu_memfd_free(b->logical_space, b->size, b->shared_fd);
+        } else if (b->mapped) {
             munmap(b->logical_space, b->size);
         } else {
             g_free(b->logical_space);

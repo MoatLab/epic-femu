@@ -1201,6 +1201,7 @@ static void femu_ctrl_ready(FemuCtrl *n)
     n->starting = false;
     n->recovery_pending = false;
     femu_rate_start(n);
+    femu_epic_start(n);
     nvme_start_dataplane(n);
     n->bar.csts = NVME_CSTS_READY;
     femu_mi_note(n);
@@ -6287,10 +6288,15 @@ static void femu_realize_steps(PCIDevice *pci_dev, Error **errp);
 static void femu_realize(PCIDevice *pci_dev, Error **errp)
 {
     FemuCtrl *n = FEMU(pci_dev);
+    Error *local_err = NULL;
 
     n->budget = (FemuMemBudget) { .limit = n->mem_limit, .active = true };
-    femu_realize_steps(pci_dev, errp);
+    femu_realize_steps(pci_dev, &local_err);
     n->budget.active = false;
+    if (local_err) {
+        femu_epic_exit(n);
+        error_propagate(errp, local_err);
+    }
 }
 
 static void femu_realize_steps(PCIDevice *pci_dev, Error **errp)
@@ -6299,9 +6305,26 @@ static void femu_realize_steps(PCIDevice *pci_dev, Error **errp)
     int64_t bs_size;
     uint64_t nand_cap = 0;
 
+    if (n->epic_resources && !n->epic) {
+        error_setg(errp, "epic_resources requires epic");
+        return;
+    }
+    if (n->epic && n->cxl_dev) {
+        error_setg(errp, "epic requires its own backend, incompatible with cxl_ssd");
+        return;
+    }
+    /* Retry reads bypass the shared NAND reservation timeline. */
+    if (n->epic_resources && n->bb_params.rber_ppb) {
+        error_setg(errp, "epic_resources is incompatible with rber_ppb");
+        return;
+    }
+    if (n->epic_resources && n->replay_clock) {
+        error_setg(errp, "epic_resources requires CLOCK_MONOTONIC, incompatible with x-replay-clock");
+        return;
+    }
     if (!femu_io_cpus_init(n, errp) || !femu_mode_resolve(n, errp) ||
-        !femu_partition_nand(n, errp) || !femu_nand_tiers(n, errp) ||
-        !femu_mem_limit_check(n, errp)) {
+        !femu_epic_prepare(n, errp) || !femu_partition_nand(n, errp) ||
+        !femu_nand_tiers(n, errp) || !femu_mem_limit_check(n, errp)) {
         return;
     }
     if (n->replay_queued && !n->replay_clock) {
@@ -6587,7 +6610,7 @@ static void femu_realize_steps(PCIDevice *pci_dev, Error **errp)
         } else if (!femu_mem_take(&n->budget, bs_size, "memory backend")) {
             femu_mem_budget_error(&n->budget, errp);
             return;
-        } else if (init_dram_backend(&n->mbe, bs_size,
+        } else if (init_dram_backend(&n->mbe, bs_size, n->epic != NULL,
                                      n->numa_local_memory ? n->io_numa_node :
                                      -1, errp)) {
             return;
@@ -6823,7 +6846,7 @@ static void femu_realize_steps(PCIDevice *pci_dev, Error **errp)
     }
 
     /* the DTWIN write limit comes from the FTL of namespace 1 */
-    if (!femu_plm_init(n, errp)) {
+    if (!femu_plm_init(n, errp) || !femu_epic_check_namespace(n, errp)) {
         femu_realize_undo(n);
         return;
     }
@@ -7136,6 +7159,7 @@ static void femu_exit(PCIDevice *pci_dev)
     femu_persist_quiesce(n);
     femu_stop_pollers(n);
     femu_stop_ftl_thread(n);
+    femu_epic_exit(n);
     /* no thread reads the schedule now */
     femu_events_free(n);
     /* no poller posts a completion now */
@@ -7405,6 +7429,8 @@ static const Property femu_props[] = {
     DEFINE_PROP_BOOL("csd_pause", FemuCtrl, csd_params.pause, false),
     DEFINE_PROP_UINT32("csd_pause_max_ms", FemuCtrl, csd_params.pause_max_ms,
                        1000),
+    DEFINE_PROP_STRING("epic", FemuCtrl, epic),
+    DEFINE_PROP_STRING("epic_resources", FemuCtrl, epic_resources),
     DEFINE_PROP_STRING("kv_timing", FemuCtrl, kv_timing),
     DEFINE_PROP_STRING("kv_model_coeffs", FemuCtrl, kv_model_coeffs),
     DEFINE_PROP_STRING("kv_index", FemuCtrl, kv_index),

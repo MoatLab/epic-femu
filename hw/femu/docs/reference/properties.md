@@ -22,7 +22,7 @@ Devices:
 
 ## `femu`: NVMe controller
 
-`-device femu` has 405 properties of its own and 6 QOM properties listed in [runtime-properties.md](runtime-properties.md).
+`-device femu` has 407 properties of its own and 6 QOM properties listed in [runtime-properties.md](runtime-properties.md).
 
 ### Mode, capacity and namespaces
 
@@ -485,6 +485,13 @@ Devices:
 | `csd_legacy_opcodes` | `bool` | `off` | CSD: take the old CEMU admin opcodes 21h, 22h, 23h and 25h instead of the vendor specific C5h, C8h, C9h and CDh; needs a CSD namespace |
 | `csd_pause` | `bool` | `off` | CSD: stop the guest, its vCPUs and clocks, while the host runs a program, so the guest sees only the modelled run time; needs KVM on x86 (host Linux 6.0 or later), the guest TSC at the host rate, and only bbssd and CSD namespaces, none shared |
 | `csd_pause_max_ms` | `uint32` | `1000` | CSD with csd_pause: the longest stop, 1 to 60000 ms; past it the guest runs again and sees the rest of the host run |
+
+### Epic device runtime
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `epic` | `str` | unset | Epic: the path of libepic_device.so, the Epic device runtime. It serves the vendor I/O opcodes of a black-box controller with one namespace. Programs that the guest loads run in the QEMU process, so the guest must be trusted |
+| `epic_resources` | `str` | unset | Epic: path to the machine resource table for shared NAND and device timing. Required when epic is set |
 
 ### KV timing
 

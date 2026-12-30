@@ -1696,6 +1696,14 @@ static const FemuPropDesc femu_ctrl_descs[] = {
     { "csd_pause_max_ms",
       "CSD with csd_pause: the longest stop, 1 to 60000 ms; past it the "
       "guest runs again and sees the rest of the host run" },
+    { "epic",
+      "Epic: the path of libepic_device.so, the Epic device runtime. It "
+      "serves the vendor I/O opcodes of a black-box controller with one "
+      "namespace. Programs that the guest loads run in the QEMU process, "
+      "so the guest must be trusted" },
+    { "epic_resources",
+      "Epic: path to the machine resource table for shared NAND and "
+      "device timing. Required when epic is set" },
     { "kv_timing",
       "KV: media (default) times every command on the NAND model; model "
       "times Store and Retrieve from the workload mix of the last 16 of "

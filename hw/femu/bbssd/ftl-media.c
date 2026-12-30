@@ -9,6 +9,7 @@
 #include "qemu/osdep.h"
 #include "ftl.h"
 #include "../nand/onfi.h"
+#include "../epic/epic_device.h"
 #include "ftl-internal.h"
 
 /*
@@ -773,6 +774,15 @@ static uint64_t ssd_advance_one(struct ssd *ssd, struct ppa *ppa,
                  ncmd->type == MAP_IO  ? NAND_ORIGIN_MAP : NAND_ORIGIN_OTHER;
     if (unlikely(ssd->precon_fast)) {
         c = (NandOpCompletion) { .done_ns = stime, .latency_ns = 0 };
+    } else if (unlikely(ssd->n && ssd->n->epic_timing)) {
+        EpicNandOp kind = op == NAND_MEDIA_READ ? EPIC_NAND_READ :
+                          op == NAND_MEDIA_PROGRAM ? EPIC_NAND_PROGRAM : EPIC_NAND_ERASE;
+        uint64_t ns = op == NAND_MEDIA_PROGRAM ? ssd->sp.pg_wr_lat : ssd->sp.blk_er_lat;
+
+        c.done_ns = ssd->n->epic_timing->nand(kind, loc.ch, loc.lun, stime, ns,
+                                              bb_ch_avail(ssd, loc.ch),
+                                              bb_lun_avail(ssd, &loc));
+        c.latency_ns = c.done_ns - stime;
     } else if (ssd->wc_on) {
         NandOpCause w;
 

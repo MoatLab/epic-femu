@@ -3853,6 +3853,11 @@ typedef struct FemuCtrl {
     char            *namespace_phls;
     OcCtrlParams    oc_params;
     CsdCtrlParams   csd_params;
+    /* the Epic device runtime (epic/epic.c); epic=NULL leaves it off */
+    char            *epic;
+    char            *epic_resources;
+    void            *epic_state;
+    const struct EpicDeviceOps *epic_timing;
     char            *kv_timing;       /* KV: "media" (NULL) or "model" */
     char            *kv_model_coeffs; /* KV: model coefficients; NULL = default */
     char            *kv_index;        /* KV: "hash" (NULL) or "lsm" */
@@ -5075,6 +5080,13 @@ void nvme_fdp_record_event(FemuCtrl *n, NvmeEnduranceGroup *eg, bool host,
 
 void *oc20_ctrl_state_new(void);
 void femu_csd_drain_sq(FemuCtrl *n, struct NvmeSQueue *sq);
+/* true when the command is the Epic runtime's; it then completes by @defer */
+bool femu_epic_io(NvmeCmd *cmd, NvmeRequest *req);
+void femu_epic_drain_sq(FemuCtrl *n, struct NvmeSQueue *sq);
+bool femu_epic_prepare(FemuCtrl *n, Error **errp);
+bool femu_epic_check_namespace(FemuCtrl *n, Error **errp);
+void femu_epic_start(FemuCtrl *n);
+void femu_epic_exit(FemuCtrl *n);
 void femu_csd_req_done(FemuCtrl *n, NvmeRequest *req);
 void femu_csd_post_cqe(FemuCtrl *n, struct NvmeCQueue *cq, NvmeRequest *req);
 int femu_csd_check_namespaces(FemuCtrl *n, int n_csd, Error **errp);

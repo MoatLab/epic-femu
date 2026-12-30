@@ -3,6 +3,7 @@
 /.cache/
 /.vscode/
 *.pyc
+*.egg-info/
 .sdk
 .stgit-*
 .git-submodule-status

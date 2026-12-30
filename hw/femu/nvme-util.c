@@ -929,6 +929,7 @@ void nvme_drain_sq(FemuCtrl *n, NvmeSQueue *sq)
         femu_rate_withdraw(n, sq->sqid);
     }
     femu_csd_drain_sq(n, sq);
+    femu_epic_drain_sq(n, sq);
     femu_cancel_drop_sq(n, sq);
 
     for (int p = first; p <= last; p++) {

@@ -26,6 +26,7 @@ system_ss.add(when: 'CONFIG_FEMU_PCI',
                              'kvssd/kv-lsm.c', 'kvssd/kv-pack.c',
                              'csd/csd.c',
                              'csd/cp-slm.c',
+                             'epic/epic.c',
                              'lib/pqueue.c', 'lib/rte_ring.c',
                              'backend/dram.c'),
               if_false: files('femu-query-stub.c'))
